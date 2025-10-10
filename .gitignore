@@ -1,0 +1,34 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Xcode
+xcuserdata/
+*.xcworkspace
+!*.xcworkspace/contents.xcworkspacedata
+*.xcodeproj
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+
+# macOS
+.DS_Store
+
+# SPM
+Package.resolved
+
+# Build
+*.o
+*.a
+*.dylib
+
+# Coverage
+*.profdata
+*.profraw
+.build/debug/codecov/
+
+# Demo App (local development only, not part of SPM package)
+DemoApp/
+
+# Development scripts (local only)
+dev.sh
+setup.sh
