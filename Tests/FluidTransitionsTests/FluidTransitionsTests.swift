@@ -4,10 +4,10 @@ import XCTest
 final class FluidTransitionsTests: XCTestCase {
     
     func testFrameworkVersion() {
-        XCTAssertEqual(fluidTransitionsVersion, "1.0.0")
+        XCTAssertEqual(FluidTransitions.version, "0.1.0-sprint1")
     }
     
-    func testFrameworkIdentifier() {
-        XCTAssertEqual(fluidTransitionsIdentifier, "com.rmar-dev.FluidTransitions")
+    func testFrameworkBuild() {
+        XCTAssertEqual(FluidTransitions.build, 1)
     }
 }
