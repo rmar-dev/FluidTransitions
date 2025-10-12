@@ -179,7 +179,7 @@ public enum FTLogger {
         // Also log to system if available
         #if canImport(OSLog)
         if #available(iOS 14.0, macOS 11.0, *) {
-            let logger = os.Logger(subsystem: "com.fluidtransitions", category: "FluidTransitions")
+            let logger = os.Logger(subsystem: IdentifierConstants.loggerSubsystem, category: IdentifierConstants.loggerCategory)
             logger.log(level: level.osLogType, "\(formattedMessage)")
         }
         #endif

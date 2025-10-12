@@ -81,6 +81,9 @@ public struct SmartEdgeGestureAction: Sendable {
     /// Whether to provide haptic feedback
     public let enableHapticFeedback: Bool
     
+    /// Custom icon configuration for the gesture indicator
+    public let customIcon: CustomGestureIcon?
+    
     /// Accessibility label for this gesture
     public let accessibilityLabel: String?
     
@@ -106,6 +109,7 @@ public struct SmartEdgeGestureAction: Sendable {
         applyProgressiveBlur: Bool = false,
         maxBlurRadius: CGFloat = 20,
         enableHapticFeedback: Bool = true,
+        customIcon: CustomGestureIcon? = nil,
         accessibilityLabel: String? = nil,
         accessibilityHint: String? = nil,
         onProgress: (@Sendable (SmartGestureProgress) -> Void)? = nil,
@@ -119,6 +123,7 @@ public struct SmartEdgeGestureAction: Sendable {
         self.applyProgressiveBlur = applyProgressiveBlur
         self.maxBlurRadius = maxBlurRadius
         self.enableHapticFeedback = enableHapticFeedback
+        self.customIcon = customIcon
         self.accessibilityLabel = accessibilityLabel
         self.accessibilityHint = accessibilityHint
         self.onProgress = onProgress
@@ -132,12 +137,16 @@ public struct SmartEdgeGestureAction: Sendable {
     /// Gesture for left edge (only fires on root view)
     public static func leftEdge(
         accessibilityLabel: String = "Open menu",
+        customIcon: CustomGestureIcon? = nil,
         onActivate: @escaping @Sendable () -> Void
     ) -> SmartEdgeGestureAction {
         SmartEdgeGestureAction(
             edge: .left,
             edgeInset: 50,
             activationThreshold: 80,
+            applyProgressiveBlur: true,
+            maxBlurRadius: 20,
+            customIcon: customIcon,
             accessibilityLabel: accessibilityLabel,
             accessibilityHint: "Swipe from left edge to \(accessibilityLabel.lowercased())",
             onActivate: onActivate,
@@ -148,12 +157,16 @@ public struct SmartEdgeGestureAction: Sendable {
     /// Gesture for right edge (always available)
     public static func rightEdge(
         accessibilityLabel: String = "Open settings",
+        customIcon: CustomGestureIcon? = nil,
         onActivate: @escaping @Sendable () -> Void
     ) -> SmartEdgeGestureAction {
         SmartEdgeGestureAction(
             edge: .right,
             edgeInset: 60,
             activationThreshold: 80,
+            applyProgressiveBlur: true,
+            maxBlurRadius: 25,
+            customIcon: customIcon,
             accessibilityLabel: accessibilityLabel,
             accessibilityHint: "Swipe from right edge to \(accessibilityLabel.lowercased())",
             onActivate: onActivate,
@@ -164,12 +177,16 @@ public struct SmartEdgeGestureAction: Sendable {
     /// Gesture for top edge (always available)
     public static func topEdge(
         accessibilityLabel: String = "Pull down",
+        customIcon: CustomGestureIcon? = nil,
         onActivate: @escaping @Sendable () -> Void
     ) -> SmartEdgeGestureAction {
         SmartEdgeGestureAction(
             edge: .top,
             edgeInset: 50,
             activationThreshold: 100,
+            applyProgressiveBlur: true,
+            maxBlurRadius: 15,
+            customIcon: customIcon,
             accessibilityLabel: accessibilityLabel,
             accessibilityHint: "Swipe from top edge to \(accessibilityLabel.lowercased())",
             onActivate: onActivate,
@@ -180,12 +197,16 @@ public struct SmartEdgeGestureAction: Sendable {
     /// Gesture for bottom edge (always available)
     public static func bottomEdge(
         accessibilityLabel: String = "Quick actions",
+        customIcon: CustomGestureIcon? = nil,
         onActivate: @escaping @Sendable () -> Void
     ) -> SmartEdgeGestureAction {
         SmartEdgeGestureAction(
             edge: .bottom,
             edgeInset: 40,
             activationThreshold: 80,
+            applyProgressiveBlur: true,
+            maxBlurRadius: 15,
+            customIcon: customIcon,
             accessibilityLabel: accessibilityLabel,
             accessibilityHint: "Swipe from bottom edge to open \(accessibilityLabel.lowercased())",
             onActivate: onActivate,
@@ -281,6 +302,7 @@ struct SmartEdgeGesturesModifier: ViewModifier {
                         applyProgressiveBlur: action.applyProgressiveBlur && !reduceMotion,
                         maxBlurRadius: action.maxBlurRadius,
                         enableHapticFeedback: action.enableHapticFeedback,
+                        customIcon: action.customIcon,
                         onProgress: { progress in
                             action.onProgress?(SmartGestureProgress(
                                 progress: progress.progress,

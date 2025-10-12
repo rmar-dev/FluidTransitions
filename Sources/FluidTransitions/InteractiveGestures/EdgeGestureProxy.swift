@@ -62,7 +62,7 @@ struct EdgeGestureProxyModifier: ViewModifier {
                         Color.clear
                             .contentShape(Rectangle())
                             .simultaneousGesture(
-                                DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                                DragGesture(minimumDistance: GestureConstants.minimumGestureDistance, coordinateSpace: .global)
                                     .onChanged { value in
                                         handleDragChanged(value, geometry: geometry)
                                     }
@@ -109,7 +109,7 @@ struct EdgeGestureProxyModifier: ViewModifier {
             
             // Wait for minimum movement before claiming gesture (like native behavior)
             let totalMovement = sqrt(pow(currentTranslation.width, 2) + pow(currentTranslation.height, 2))
-            guard totalMovement > 10 else {
+            guard totalMovement > GestureConstants.minimumGestureDistance else {
                 return // Wait for more movement to determine direction
             }
             
@@ -181,7 +181,7 @@ struct EdgeGestureProxyModifier: ViewModifier {
         let velocity = calculateVelocity(for: direction, predictedEnd: value.predictedEndTranslation)
         
         // Check if activation threshold is met
-        let shouldActivate = distance >= action.activationThreshold || velocity > 500
+        let shouldActivate = distance >= action.activationThreshold || velocity > GestureConstants.velocityThreshold
         
         FTLogger.debug("EdgeGestureProxy: Ended", context: [
             "distance": distance,
@@ -189,7 +189,7 @@ struct EdgeGestureProxyModifier: ViewModifier {
             "shouldActivate": shouldActivate
         ])
         
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+        withAnimation(.spring(response: AnimationConstants.quickSpringResponse, dampingFraction: AnimationConstants.standardDamping)) {
             if shouldActivate {
                 action.onActivate?()
             } else {
@@ -252,8 +252,8 @@ struct EdgeGestureProxyModifier: ViewModifier {
         
         // Define directional thresholds (in degrees)
         // Native iOS uses approximately 30-35 degrees for swipe-back
-        let horizontalThreshold: CGFloat = 35.0
-        let verticalThreshold: CGFloat = 35.0
+        let horizontalThreshold: CGFloat = GestureConstants.horizontalAngleThreshold
+        let verticalThreshold: CGFloat = GestureConstants.verticalAngleThreshold
         
         switch direction {
         case .leftToRight, .rightToLeft:
@@ -317,44 +317,150 @@ struct EdgeGestureProxyModifier: ViewModifier {
     @ViewBuilder
     private func gestureIndicator(for direction: EdgeGestureDirection, in geometry: GeometryProxy) -> some View {
         let config = indicatorConfig(for: direction)
+        let action = actions.first(where: { $0.direction == direction })
+        let customIcon = action?.customIcon
+        
+        // Use custom icon if provided, otherwise use default
+        let iconName = customIcon?.iconName ?? config.icon
+        let iconSize = customIcon?.size ?? GestureConstants.standardIconSize
+        let iconAlignment = customIcon?.alignment ?? config.alignment
+        let iconOffset = customIcon?.offset ?? config.offset
+        let iconColor = customIcon?.color ?? .white
+        let showBackground = customIcon?.showBackground ?? true
+        let animateScale = customIcon?.animateScale ?? true
+        let frameSize = customIcon?.frameSize
+        let applyBlurBackdrop = customIcon?.applyBlurBackdrop ?? true
+        let blurRadius = customIcon?.blurRadius ?? GestureConstants.lightBlurRadius
         
         // Icon appears on top of blur, unaffected by blur effect
-        Image(systemName: config.icon)
-            .font(.system(size: 30, weight: .bold))
-            .foregroundStyle(.white)
-            .padding(20)
-            .background(
-                ZStack {
-                    // Solid background to ensure visibility on top of blur
-                    Circle()
-                        .fill(Color.black.opacity(0.4))
-                    
-                    // Material layer for depth
-                    Circle()
-                        .fill(.ultraThinMaterial)
-                    
-                    // Border for definition
-                    Circle()
-                        .stroke(.white.opacity(0.6), lineWidth: 2)
-                }
+        ZStack {
+            // Blur backdrop layer
+            if applyBlurBackdrop {
+                proxyBlurBackdropLayer(frameSize: frameSize ?? 44, blurRadius: blurRadius)
+            }
+            
+            // Main icon
+            proxyIconView(
+                iconName: iconName,
+                iconSize: iconSize,
+                iconColor: iconColor,
+                frameSize: frameSize,
+                showBackground: showBackground,
+                customIcon: customIcon
             )
-            .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 5)
-            .scaleEffect(0.8 + (gestureProgress * 0.4))
-            .opacity(min(gestureProgress * 2, 1.0))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: config.alignment)
-            .offset(config.offset)
+        }
+        .scaleEffect(animateScale ? (GestureConstants.minimumScale + (gestureProgress * GestureConstants.scaleIncrement)) : 1.0)
+        .opacity(min(gestureProgress * GestureConstants.opacityFadeInMultiplier, 1.0))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: iconAlignment)
+        .offset(iconOffset)
+    }
+    
+    @ViewBuilder
+    private func proxyBlurBackdropLayer(frameSize: CGFloat, blurRadius: CGFloat) -> some View {
+        // Backdrop blur layer - blurs content behind the icon
+        ZStack {
+            // Dark tinted backdrop for contrast
+            Circle()
+                .fill(.black.opacity(GestureConstants.lightOpacity))
+                .frame(
+                    width: frameSize + (blurRadius * GestureConstants.outerBackdropMultiplier),
+                    height: frameSize + (blurRadius * GestureConstants.outerBackdropMultiplier)
+                )
+            
+            // Material backdrop blur
+            Circle()
+                .fill(.ultraThinMaterial)
+                .frame(
+                    width: frameSize + (blurRadius * GestureConstants.innerBackdropMultiplier),
+                    height: frameSize + (blurRadius * GestureConstants.innerBackdropMultiplier)
+                )
+        }
+    }
+    
+    @ViewBuilder
+    private func proxyIconView(
+        iconName: String,
+        iconSize: CGFloat,
+        iconColor: Color,
+        frameSize: CGFloat?,
+        showBackground: Bool,
+        customIcon: CustomGestureIcon?
+    ) -> some View {
+        let icon = Image(systemName: iconName)
+            .font(.system(size: iconSize, weight: .bold))
+            .foregroundStyle(iconColor)
+        
+        if let frameSize = frameSize {
+            icon
+                .frame(width: frameSize, height: frameSize)
+                .modifier(ProxyIconBackgroundModifier(
+                    showBackground: showBackground,
+                    backgroundColor: customIcon?.backgroundColor,
+                    frameSize: frameSize,
+                    shadowRadius: customIcon?.shadowRadius
+                ))
+        } else {
+            icon
+                .padding(GestureConstants.smallIconSize)
+                .modifier(ProxyIconBackgroundModifier(
+                    showBackground: showBackground,
+                    backgroundColor: customIcon?.backgroundColor,
+                    frameSize: GestureConstants.largeIconFrameSize,
+                    shadowRadius: customIcon?.shadowRadius
+                ))
+        }
     }
     
     private func indicatorConfig(for direction: EdgeGestureDirection) -> (alignment: Alignment, icon: String, offset: CGSize) {
+        let maxOffset = GestureConstants.maxIndicatorOffset
+        let offsetMultiplier = GestureConstants.indicatorOffsetMultiplier
+        
         switch direction {
         case .leftToRight:
-            return (.leading, "chevron.right", CGSize(width: min(translation.width * 0.5, 80), height: 0))
+            return (.leading, IconConstants.chevronRight, CGSize(width: min(translation.width * offsetMultiplier, maxOffset), height: 0))
         case .rightToLeft:
-            return (.trailing, "chevron.left", CGSize(width: max(translation.width * 0.5, -80), height: 0))
+            return (.trailing, IconConstants.chevronLeft, CGSize(width: max(translation.width * offsetMultiplier, -maxOffset), height: 0))
         case .topDown:
-            return (.top, "chevron.down", CGSize(width: 0, height: min(translation.height * 0.5, 80)))
+            return (.top, IconConstants.chevronDown, CGSize(width: 0, height: min(translation.height * offsetMultiplier, maxOffset)))
         case .bottomUp:
-            return (.bottom, "chevron.up", CGSize(width: 0, height: max(translation.height * 0.5, -80)))
+            return (.bottom, IconConstants.chevronUp, CGSize(width: 0, height: max(translation.height * offsetMultiplier, -maxOffset)))
+        }
+    }
+}
+
+// MARK: - Proxy Icon Background Modifier
+
+private struct ProxyIconBackgroundModifier: ViewModifier {
+    let showBackground: Bool
+    let backgroundColor: Color?
+    let frameSize: CGFloat
+    let shadowRadius: CGFloat?
+    
+    func body(content: Content) -> some View {
+        if showBackground {
+            if let backgroundColor = backgroundColor {
+                // Custom background color
+                content
+                    .background(
+                        Circle()
+                            .fill(backgroundColor.gradient)
+                    )
+                    .clipShape(Circle())
+                    .shadow(radius: shadowRadius ?? 0)
+            } else {
+                // Default material background
+                content
+                    .background(
+                        ZStack {
+                            Circle().fill(Color.black.opacity(GestureConstants.standardDimmingOpacity))
+                            Circle().fill(.ultraThinMaterial)
+                            Circle().stroke(.white.opacity(0.6), lineWidth: 2)
+                        }
+                    )
+                    .shadow(color: .black.opacity(GestureConstants.defaultBackgroundOpacity), radius: GestureConstants.extendedShadowRadius, x: 0, y: 5)
+            }
+        } else {
+            content
         }
     }
 }

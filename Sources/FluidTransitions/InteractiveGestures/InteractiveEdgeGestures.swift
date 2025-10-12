@@ -1,232 +1,5 @@
 import SwiftUI
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
-// MARK: - Edge Gesture Direction
-
-/// Defines the direction of an edge gesture
-public enum EdgeGestureDirection: Sendable, CaseIterable {
-    case topDown      // Swipe from top edge downward
-    case bottomUp     // Swipe from bottom edge upward
-    case leftToRight  // Swipe from left edge to right
-    case rightToLeft  // Swipe from right edge to left
-    
-    /// Returns true if this is a horizontal gesture
-    public var isHorizontal: Bool {
-        self == .leftToRight || self == .rightToLeft
-    }
-    
-    /// Returns true if this is a vertical gesture
-    public var isVertical: Bool {
-        self == .topDown || self == .bottomUp
-    }
-}
-
-// MARK: - Gesture Progress
-
-/// Represents the progress of an edge gesture
-public struct EdgeGestureProgress: Sendable {
-    /// The current progress value (0.0 to 1.0)
-    public let progress: CGFloat
-    
-    /// The direction of the gesture
-    public let direction: EdgeGestureDirection
-    
-    /// The translation in points
-    public let translation: CGSize
-    
-    /// The velocity of the gesture
-    public let velocity: CGSize
-    
-    /// Whether the gesture has reached the activation threshold
-    public var isActive: Bool {
-        progress >= 1.0
-    }
-    
-    /// Whether the gesture is in progress
-    public var isInProgress: Bool {
-        progress > 0.0
-    }
-}
-
-// MARK: - Edge Gesture Action
-
-/// Configuration for an edge gesture action
-public struct EdgeGestureAction: Sendable {
-    /// The direction that triggers this action
-    public let direction: EdgeGestureDirection
-    
-    /// The edge inset for starting the gesture (in points)
-    public let edgeInset: CGFloat
-    
-    /// The distance threshold for activation (in points)
-    public let activationThreshold: CGFloat
-    
-    /// Whether to apply progressive blur during the gesture
-    public let applyProgressiveBlur: Bool
-    
-    /// Maximum blur radius when fully activated
-    public let maxBlurRadius: CGFloat
-    
-    /// Views to exclude from blur (e.g., settings button)
-    public let excludedViewIdentifiers: Set<String>
-    
-    /// Whether to provide haptic feedback
-    public let enableHapticFeedback: Bool
-    
-    /// Callback when gesture progress updates
-    public let onProgress: (@Sendable (EdgeGestureProgress) -> Void)?
-    
-    /// Callback when gesture is activated
-    public let onActivate: (@Sendable () -> Void)?
-    
-    /// Callback when gesture is cancelled
-    public let onCancel: (@Sendable () -> Void)?
-    
-    public init(
-        direction: EdgeGestureDirection,
-        edgeInset: CGFloat = 30,
-        activationThreshold: CGFloat = 150,
-        applyProgressiveBlur: Bool = true,
-        maxBlurRadius: CGFloat = 20,
-        excludedViewIdentifiers: Set<String> = [],
-        enableHapticFeedback: Bool = true,
-        onProgress: (@Sendable (EdgeGestureProgress) -> Void)? = nil,
-        onActivate: (@Sendable () -> Void)? = nil,
-        onCancel: (@Sendable () -> Void)? = nil
-    ) {
-        self.direction = direction
-        self.edgeInset = edgeInset
-        self.activationThreshold = activationThreshold
-        self.applyProgressiveBlur = applyProgressiveBlur
-        self.maxBlurRadius = maxBlurRadius
-        self.excludedViewIdentifiers = excludedViewIdentifiers
-        self.enableHapticFeedback = enableHapticFeedback
-        self.onProgress = onProgress
-        self.onActivate = onActivate
-        self.onCancel = onCancel
-    }
-    
-    // MARK: - Presets
-    
-    /// Gesture for opening settings from right edge
-    public static func settingsFromRight(
-        onActivate: @escaping @Sendable () -> Void
-    ) -> EdgeGestureAction {
-        EdgeGestureAction(
-            direction: .rightToLeft,
-            edgeInset: 60,
-            activationThreshold: 80,
-            applyProgressiveBlur: true,
-            maxBlurRadius: 25,
-            excludedViewIdentifiers: ["settings-button"],
-            enableHapticFeedback: true,
-            onActivate: onActivate
-        )
-    }
-    
-    /// Gesture for dismissing from top
-    public static func dismissFromTop(
-        onActivate: @escaping @Sendable () -> Void
-    ) -> EdgeGestureAction {
-        EdgeGestureAction(
-            direction: .topDown,
-            edgeInset: 50,
-            activationThreshold: 100,
-            applyProgressiveBlur: false,
-            enableHapticFeedback: true,
-            onActivate: onActivate
-        )
-    }
-    
-    /// Gesture for pull to refresh from top
-    public static func pullToRefresh(
-        onActivate: @escaping @Sendable () -> Void
-    ) -> EdgeGestureAction {
-        EdgeGestureAction(
-            direction: .bottomUp,
-            edgeInset: 40,
-            activationThreshold: 80,
-            applyProgressiveBlur: false,
-            enableHapticFeedback: true,
-            onActivate: onActivate
-        )
-    }
-    
-    /// Gesture for native iOS-style back navigation (swipe right from left edge)
-    public static func nativeBackNavigation(
-        onActivate: @escaping @Sendable () -> Void
-    ) -> EdgeGestureAction {
-        EdgeGestureAction(
-            direction: .leftToRight,
-            edgeInset: 50,
-            activationThreshold: 80,
-            applyProgressiveBlur: false,  // Native back doesn't blur, just slides
-            maxBlurRadius: 0,
-            excludedViewIdentifiers: ["back-button"],
-            enableHapticFeedback: true,
-            onActivate: onActivate
-        )
-    }
-}
-
-// MARK: - Haptic Feedback Manager
-
-#if canImport(UIKit)
-actor HapticFeedbackManager {
-    private var lastFeedbackProgress: CGFloat = 0
-    private let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
-    private let selectionGenerator = UISelectionFeedbackGenerator()
-    
-    init() {
-        impactGenerator.prepare()
-        selectionGenerator.prepare()
-    }
-    
-    func triggerProgressFeedback(progress: CGFloat) {
-        // Trigger feedback at 25%, 50%, 75%, and 100%
-        let thresholds: [CGFloat] = [0.25, 0.5, 0.75, 1.0]
-        
-        for threshold in thresholds {
-            if progress >= threshold && lastFeedbackProgress < threshold {
-                Task { @MainActor in
-                    if threshold == 1.0 {
-                        self.impactGenerator.impactOccurred(intensity: 1.0)
-                    } else {
-                        self.selectionGenerator.selectionChanged()
-                    }
-                }
-                lastFeedbackProgress = threshold
-                break
-            }
-        }
-    }
-    
-    func reset() {
-        lastFeedbackProgress = 0
-        impactGenerator.prepare()
-        selectionGenerator.prepare()
-    }
-}
-#else
-// Fallback for platforms without UIKit
-actor HapticFeedbackManager {
-    private var lastFeedbackProgress: CGFloat = 0
-    
-    init() {}
-    
-    func triggerProgressFeedback(progress: CGFloat) {
-        // No-op on non-UIKit platforms
-    }
-    
-    func reset() {
-        lastFeedbackProgress = 0
-    }
-}
-#endif
-
 // MARK: - Interactive Edge Gestures Modifier
 
 public extension View {
@@ -323,7 +96,7 @@ struct InteractiveEdgeGesturesModifier: ViewModifier {
             
             // Wait for minimum movement before claiming gesture (like native behavior)
             let totalMovement = sqrt(pow(currentTranslation.width, 2) + pow(currentTranslation.height, 2))
-            guard totalMovement > 10 else {
+            guard totalMovement > GestureConstants.minimumGestureDistance else {
                 return // Wait for more movement to determine direction
             }
             
@@ -395,9 +168,9 @@ struct InteractiveEdgeGesturesModifier: ViewModifier {
         let velocity = calculateVelocity(for: direction, predictedEnd: value.predictedEndTranslation)
         
         // Check if activation threshold is met
-        let shouldActivate = distance >= action.activationThreshold || velocity > 500
+        let shouldActivate = distance >= action.activationThreshold || velocity > GestureConstants.velocityThreshold
         
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+        withAnimation(.spring(response: AnimationConstants.quickSpringResponse, dampingFraction: AnimationConstants.standardDamping)) {
             if shouldActivate {
                 action.onActivate?()
             } else {
@@ -473,8 +246,8 @@ struct InteractiveEdgeGesturesModifier: ViewModifier {
         
         // Define directional thresholds (in degrees)
         // Native iOS uses approximately 30-35 degrees for swipe-back
-        let horizontalThreshold: CGFloat = 35.0
-        let verticalThreshold: CGFloat = 35.0
+        let horizontalThreshold: CGFloat = GestureConstants.horizontalAngleThreshold
+        let verticalThreshold: CGFloat = GestureConstants.verticalAngleThreshold
         
         switch direction {
         case .leftToRight, .rightToLeft:
@@ -543,53 +316,60 @@ struct InteractiveEdgeGesturesModifier: ViewModifier {
     }
     
     private func calculateContentOffset() -> CGSize {
-        guard let direction = currentGesture else {
+        guard let direction = currentGesture,
+              let action = actions.first(where: { $0.direction == direction }),
+              action.applyContentOffset else {
             return .zero
         }
         
-        // For native back navigation, content follows finger with parallax
+        // For gestures with content offset enabled (e.g., native back navigation)
         if direction == .leftToRight {
-            let maxOffset: CGFloat = 300 // Max offset for back gesture
-            let offset = min(translation.width, maxOffset)
+            let offset = min(translation.width, GestureConstants.maxContentOffset)
             return CGSize(width: offset, height: 0)
         }
         
-        // For other gestures, no offset (they use blur/scale instead)
+        // For other gestures, no offset
         return .zero
     }
     
     private func calculateShadowColor() -> Color {
-        guard let direction = currentGesture else {
+        guard let direction = currentGesture,
+              let action = actions.first(where: { $0.direction == direction }),
+              action.applyContentOffset else {
             return .clear
         }
         
         // Add shadow for back navigation to simulate depth
         if direction == .leftToRight {
-            return .black.opacity(0.2 * gestureProgress)
+            return .black.opacity(GestureConstants.lightOpacity * Double(gestureProgress))
         }
         
         return .clear
     }
     
     private func calculateShadowRadius() -> CGFloat {
-        guard let direction = currentGesture else {
+        guard let direction = currentGesture,
+              let action = actions.first(where: { $0.direction == direction }),
+              action.applyContentOffset else {
             return 0
         }
         
         if direction == .leftToRight {
-            return 20 * gestureProgress
+            return GestureConstants.standardBlurRadius * gestureProgress
         }
         
         return 0
     }
     
     private func calculateShadowX() -> CGFloat {
-        guard let direction = currentGesture else {
+        guard let direction = currentGesture,
+              let action = actions.first(where: { $0.direction == direction }),
+              action.applyContentOffset else {
             return 0
         }
         
         if direction == .leftToRight {
-            return -10 // Shadow on the left edge
+            return -GestureConstants.lightBlurRadius // Shadow on the left edge
         }
         
         return 0
@@ -600,55 +380,166 @@ struct InteractiveEdgeGesturesModifier: ViewModifier {
     @ViewBuilder
     private func gestureIndicator(for direction: EdgeGestureDirection, in geometry: GeometryProxy) -> some View {
         let config = indicatorConfig(for: direction)
+        let action = actions.first(where: { $0.direction == direction })
+        let customIcon = action?.customIcon
+        
+        // Use custom icon if provided, otherwise use default
+        let iconName = customIcon?.iconName ?? config.icon
+        let iconSize = customIcon?.size ?? GestureConstants.standardIconSize
+        let iconAlignment = customIcon?.alignment ?? config.alignment
+        let iconOffset = customIcon?.offset ?? config.offset
+        let iconColor = customIcon?.color ?? .white
+        let showBackground = customIcon?.showBackground ?? true
+        let animateScale = customIcon?.animateScale ?? true
+        let frameSize = customIcon?.frameSize
+        let applyBlurBackdrop = customIcon?.applyBlurBackdrop ?? true
+        let blurRadius = customIcon?.blurRadius ?? GestureConstants.lightBlurRadius
+        
+        let _ = FTLogger.debug("Displaying gesture indicator", context: [
+            "direction": String(describing: direction),
+            "iconName": iconName,
+            "alignment": String(describing: iconAlignment),
+            "offset.width": iconOffset.width,
+            "offset.height": iconOffset.height,
+            "geometry.size.width": geometry.size.width,
+            "geometry.size.height": geometry.size.height,
+            "isCustomIcon": customIcon != nil
+        ])
         
         // Icon appears on top of blur, unaffected by blur effect
-        Image(systemName: config.icon)
-            .font(.system(size: 30, weight: .bold))
-            .foregroundStyle(.white)
-            .padding(20)
-            .background(
-                ZStack {
-                    // Solid background to ensure visibility on top of blur
-                    Circle()
-                        .fill(Color.black.opacity(0.4))
-                    
-                    // Material layer for depth
-                    Circle()
-                        .fill(.ultraThinMaterial)
-                    
-                    // Border for definition
-                    Circle()
-                        .stroke(.white.opacity(0.6), lineWidth: 2)
-                }
+        ZStack {
+            // Blur backdrop layer
+            if applyBlurBackdrop {
+                blurBackdropLayer(frameSize: frameSize ?? GestureConstants.iconFrameSize, blurRadius: blurRadius)
+            }
+            
+            // Main icon
+            iconView(
+                iconName: iconName,
+                iconSize: iconSize,
+                iconColor: iconColor,
+                frameSize: frameSize,
+                showBackground: showBackground,
+                customIcon: customIcon
             )
-            .shadow(color: .black.opacity(0.5), radius: 15, x: 0, y: 5)
-            .scaleEffect(0.8 + (gestureProgress * 0.4)) // Grow with progress
-            .opacity(min(gestureProgress * 2, 1.0)) // Fade in
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: config.alignment)
-            .offset(config.offset)
-            .allowsHitTesting(false)
+            
+            // Debug: Capture actual rendered position (only log once per gesture)
+            if gestureProgress > GestureConstants.actionProgressThreshold && gestureProgress < GestureConstants.indicatorFullOpacityProgress {
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .background(
+                        GeometryReader { iconGeometry in
+                            let actualFrame = iconGeometry.frame(in: .global)
+                            let _ = FTLogger.debug("Gesture indicator ACTUAL rendered position", context: [
+                                "direction": String(describing: direction),
+                                "iconName": iconName,
+                                "actualCenter.x": actualFrame.midX,
+                                "actualCenter.y": actualFrame.midY,
+                                "actualOrigin.x": actualFrame.origin.x,
+                                "actualOrigin.y": actualFrame.origin.y,
+                                "actualWidth": actualFrame.width,
+                                "actualHeight": actualFrame.height
+                            ])
+                            Color.clear
+                        }
+                    )
+            }
+        }
+        .opacity(gestureProgress > GestureConstants.minimumOpacity ? 1.0 : 0.0)  // Instant appear/disappear
+        .scaleEffect(iconScale(for: gestureProgress, animateScale: animateScale, enablePop: customIcon?.enablePopAnimation ?? true))
+        .animation(.spring(response: AnimationConstants.bouncySpringResponse, dampingFraction: AnimationConstants.popDamping, blendDuration: 0), value: gestureProgress >= GestureConstants.actionProgressThreshold)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: iconAlignment)
+        .offset(iconOffset)
+        .allowsHitTesting(false)
+    }
+    
+    // Icon scale animation - gradual grow, snappy pop at threshold (configurable)
+    private func iconScale(for progress: CGFloat, animateScale: Bool, enablePop: Bool) -> CGFloat {
+        guard animateScale else { return 1.0 }
+        
+        // When at threshold, add a snappy pop animation (if enabled)
+        if enablePop && progress >= GestureConstants.actionProgressThreshold {
+            // Sharp, animated-style pop - grows larger for visual feedback
+            // Spring animation handles the bounce
+            return GestureConstants.popScale
+        }
+        
+        // Below threshold: gradual scale from 1.0 to 1.15 as progress increases
+        // Linear interpolation: scale = 1.0 + (progress / threshold) * 0.15
+        let gradualGrowth = 1.0 + (progress / GestureConstants.actionProgressThreshold) * 0.15
+        return min(gradualGrowth, 1.15)  // Cap at 1.15 before the pop
+    }
+    
+    @ViewBuilder
+    private func blurBackdropLayer(frameSize: CGFloat, blurRadius: CGFloat) -> some View {
+        // Backdrop blur layer - blurs content behind the icon
+        ZStack {
+            // Dark tinted backdrop for contrast
+            Circle()
+                .fill(.black.opacity(GestureConstants.lightOpacity))
+                .frame(
+                    width: frameSize + (blurRadius * GestureConstants.outerBackdropMultiplier),
+                    height: frameSize + (blurRadius * GestureConstants.outerBackdropMultiplier)
+                )
+            
+            // Material backdrop blur
+            Circle()
+                .fill(.ultraThinMaterial)
+                .frame(
+                    width: frameSize + (blurRadius * GestureConstants.innerBackdropMultiplier),
+                    height: frameSize + (blurRadius * GestureConstants.innerBackdropMultiplier)
+                )
+        }
+    }
+    
+    @ViewBuilder
+    private func iconView(
+        iconName: String,
+        iconSize: CGFloat,
+        iconColor: Color,
+        frameSize: CGFloat?,
+        showBackground: Bool,
+        customIcon: CustomGestureIcon?
+    ) -> some View {
+        let icon = Image(systemName: iconName)
+            .font(.system(size: iconSize, weight: .bold))
+            .foregroundStyle(iconColor)
+        
+        if let frameSize = frameSize {
+            icon
+                .frame(width: frameSize, height: frameSize)
+                .modifier(IconBackgroundModifier(
+                    showBackground: showBackground,
+                    backgroundColor: customIcon?.backgroundColor,
+                    frameSize: frameSize,
+                    shadowRadius: customIcon?.shadowRadius
+                ))
+        } else {
+            icon
+                .padding(GestureConstants.smallIconSize)
+                .modifier(IconBackgroundModifier(
+                    showBackground: showBackground,
+                    backgroundColor: customIcon?.backgroundColor,
+                    frameSize: GestureConstants.largeIconFrameSize,
+                    shadowRadius: customIcon?.shadowRadius
+                ))
+        }
     }
     
     private func indicatorConfig(for direction: EdgeGestureDirection) -> (alignment: Alignment, icon: String, offset: CGSize) {
+        let maxOffset = GestureConstants.maxIndicatorOffset
+        let offsetMultiplier = GestureConstants.indicatorOffsetMultiplier
+        
         switch direction {
         case .leftToRight:
-            return (.leading, "chevron.right", CGSize(width: min(translation.width * 0.5, 80), height: 0))
+            return (.leading, IconConstants.chevronRight, CGSize(width: min(translation.width * offsetMultiplier, maxOffset), height: 0))
         case .rightToLeft:
-            return (.trailing, "chevron.left", CGSize(width: max(translation.width * 0.5, -80), height: 0))
+            return (.trailing, IconConstants.chevronLeft, CGSize(width: max(translation.width * offsetMultiplier, -maxOffset), height: 0))
         case .topDown:
-            return (.top, "chevron.down", CGSize(width: 0, height: min(translation.height * 0.5, 80)))
+            return (.top, IconConstants.chevronDown, CGSize(width: 0, height: min(translation.height * offsetMultiplier, maxOffset)))
         case .bottomUp:
-            return (.bottom, "chevron.up", CGSize(width: 0, height: max(translation.height * 0.5, -80)))
+            return (.bottom, IconConstants.chevronUp, CGSize(width: 0, height: max(translation.height * offsetMultiplier, -maxOffset)))
         }
-    }
-}
-
-// MARK: - View Identifier Modifier
-
-public extension View {
-    /// Marks a view to be excluded from blur during gestures
-    func excludeFromGestureBlur(identifier: String) -> some View {
-        self.accessibilityIdentifier("gesture-exclude-\(identifier)")
     }
 }
 

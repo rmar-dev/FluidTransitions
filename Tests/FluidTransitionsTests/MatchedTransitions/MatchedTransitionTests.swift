@@ -200,7 +200,7 @@ final class MatchedTransitionTests: XCTestCase {
                 Text("Test")
                     .matchedTransition(id: .card, in: namespace)
                     .debugTransitions(
-                        showIDs: true,
+                        label: "Test",
                         showBounds: true,
                         showAnchor: true,
                         color: .blue
