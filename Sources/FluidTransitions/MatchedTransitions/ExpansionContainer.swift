@@ -64,6 +64,7 @@ struct ExpansionContainerModifier: ViewModifier {
     
     @Environment(\.screenSize) var environmentScreenSize
     @Environment(\.containerGeometry) var containerGeometry
+    @Environment(\.containerHasRendered) var containerHasRendered
     
     func body(content: Content) -> some View {
         GeometryReader { geometry in
@@ -74,6 +75,10 @@ struct ExpansionContainerModifier: ViewModifier {
             
             // Force overlay mode for .fullScreen target
             let effectiveMode: ExpansionMode = (target == .fullScreen) ? .overlay : mode
+            
+            // Accessibility configuration
+            let accessibilityLabel = isExpanded ? "Expanded view" : "Collapsed view"
+            let accessibilityHint = isExpanded ? "Double tap to collapse" : "Double tap to expand"
             
             // Calculate offset to move to global screen origin (0,0)
             let globalFrame = geometry.frame(in: .global)
@@ -99,6 +104,11 @@ struct ExpansionContainerModifier: ViewModifier {
             case .pushContent:
                 // Content is part of the layout
                 applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToOrigin: .zero)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(accessibilityLabel)
+                    .accessibilityHint(accessibilityHint)
+                    .accessibilityAddTraits(isExpanded ? [.isSelected] : [])
+                    .accessibilityRemoveTraits(isExpanded ? [] : [.isSelected])
                 
             case .overlay:
                 // Content overlays on top - unified logic for all targets
@@ -115,6 +125,9 @@ struct ExpansionContainerModifier: ViewModifier {
                             .onTapGesture {
                                 dismiss()
                             }
+                            .accessibilityLabel("Dismiss overlay")
+                            .accessibilityHint("Tap to close expanded view")
+                            .accessibilityAddTraits(.isButton)
                     }
                     
                     // The actual content - truly unified positioning for ALL targets
@@ -133,8 +146,17 @@ struct ExpansionContainerModifier: ViewModifier {
                                         dismiss()
                                     }
                                 )
+                                .accessibilityElement(children: .contain)
+                                .accessibilityLabel(accessibilityLabel)
+                                .accessibilityHint("Swipe down or back to dismiss")
+                                .accessibilityAddTraits([.isModal])
                         } else {
                             applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToOrigin: offsetToScreenOrigin)
+                                .accessibilityElement(children: .contain)
+                                .accessibilityLabel(accessibilityLabel)
+                                .accessibilityHint(accessibilityHint)
+                                .accessibilityAddTraits(isExpanded ? [.isSelected] : [])
+                                .accessibilityRemoveTraits(isExpanded ? [] : [.isSelected])
                         }
                     }
                     
@@ -151,6 +173,8 @@ struct ExpansionContainerModifier: ViewModifier {
                                         .foregroundStyle(.white)
                                         .shadow(radius: 4)
                                 }
+                                .accessibilityLabel("Close")
+                                .accessibilityHint("Collapse expanded view")
                                 .padding()
                             }
                             Spacer()
@@ -214,8 +238,16 @@ struct ExpansionContainerModifier: ViewModifier {
         case .custom(let customSize):
             size = customSize
             
+            #if DEBUG
+            // Validate custom size
+            if customSize.width <= 0 || customSize.height <= 0 {
+                assertionFailure("ExpansionTarget.custom: Invalid size (\(customSize.width)×\(customSize.height)). Width and height must be positive.")
+            }
+            #endif
+            
         case .flexible(let width, let height):
             // Use container size if available, otherwise parent superview size
+            // Note: .expansionContainerView() is optional - graceful fallback to fullViewSize
             let parentSize = containerGeometry.size != .zero ? containerGeometry.size : viewGeometry.fullViewSize
             size = CGSize(
                 width: width ?? parentSize.width,
@@ -223,13 +255,57 @@ struct ExpansionContainerModifier: ViewModifier {
             )
             
         case .fullView:
-            // Use container geometry if available, otherwise full view size
-            size = containerGeometry.size != .zero ? containerGeometry.size : viewGeometry.fullViewSize
+            // .fullView means "expand to fill the container view"
+            // REQUIRES .expansionContainerView() to define the container bounds
+            if containerGeometry.size != .zero {
+                // Use the explicitly defined container size
+                size = containerGeometry.size
+            } else {
+                // If no container geometry yet, use the current view size as a reasonable default
+                // This prevents expanding to full screen on first render
+                size = viewGeometry.size
+                
+                #if DEBUG
+                // Only warn if container has had a chance to render
+                // (avoids false positive on first render cycle)
+                if containerHasRendered {
+                    FTLogger.warning("""
+                        ExpansionTarget.fullView used without .expansionContainerView()!
+                        
+                        .fullView expects a container to be defined. Add .expansionContainerView() to your parent:
+                        
+                        YourContainer {
+                            Content()
+                                .expansionContainer(target: .fullView, ...)
+                        }
+                        .frame(width: 300, height: 300)
+                        .expansionContainerView()  // ← Required for .fullView
+                        
+                        Using current view size as fallback.
+                        """)
+                }
+                #endif
+            }
             
         case .fullScreen:
             // Use full screen size (ignores safe area)
             size = viewGeometry.fullScreenSize
         }
+        
+        #if DEBUG
+        // Assert only on truly invalid states that indicate bugs
+        // (not on expected fallback scenarios)
+        if size.width <= 0 || size.height <= 0 {
+            assertionFailure("""
+                getTargetSize: Calculated invalid size (\(size.width)×\(size.height)) for target \(target.displayName)
+                
+                This indicates a real bug. Check:
+                - ScreenSizeProvider is wrapping your app root
+                - Custom sizes have positive dimensions
+                - View hierarchy is set up correctly
+                """)
+        }
+        #endif
         
         let _ = FTLogger.debug("getTargetSize", context: [
             "target": String(describing: target),

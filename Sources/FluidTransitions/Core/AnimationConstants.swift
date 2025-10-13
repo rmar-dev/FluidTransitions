@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // MARK: - Animation Constants
 
@@ -52,5 +53,31 @@ public enum AnimationConstants {
     
     /// Spring response for bouncy pop animations (in seconds)
     public static let bouncySpringResponse: Double = 0.35
+    
+    // MARK: - Expansion-Specific Animations
+    
+    /// Animation for full screen expansion (smooth, confident)
+    public static let fullScreenExpansion: Animation = .spring(
+        response: 0.5,
+        dampingFraction: 0.8
+    )
+    
+    /// Animation for full view expansion (quick, responsive)
+    public static let fullViewExpansion: Animation = .spring(
+        response: 0.4,
+        dampingFraction: 0.9
+    )
+    
+    /// Animation for custom size expansion (balanced)
+    public static let customExpansion: Animation = .spring(
+        response: 0.45,
+        dampingFraction: 0.85
+    )
+    
+    /// Animation for flexible expansion (adaptive)
+    public static let flexibleExpansion: Animation = .spring(
+        response: 0.4,
+        dampingFraction: 0.88
+    )
 }
 

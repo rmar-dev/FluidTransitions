@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 
 // MARK: - Expansion Target
 
@@ -67,5 +68,33 @@ public enum ExpansionTarget: Sendable, Equatable {
             return "Full Screen"
         }
     }
+    
+    /// Returns the preferred animation for this expansion target.
+    ///
+    /// Each target has a tuned animation that feels natural for its expansion type:
+    /// - `.fullScreen`: Smooth and confident (0.5s response, 0.8 damping)
+    /// - `.fullView`: Quick and responsive (0.4s response, 0.9 damping)
+    /// - `.custom`: Balanced (0.45s response, 0.85 damping)
+    /// - `.flexible`: Adaptive (0.4s response, 0.88 damping)
+    ///
+    /// Example:
+    /// ```swift
+    /// withAnimation(target.preferredAnimation) {
+    ///     isExpanded.toggle()
+    /// }
+    /// ```
+    public var preferredAnimation: Animation {
+        switch self {
+        case .fullScreen:
+            return AnimationConstants.fullScreenExpansion
+        case .fullView:
+            return AnimationConstants.fullViewExpansion
+        case .custom:
+            return AnimationConstants.customExpansion
+        case .flexible:
+            return AnimationConstants.flexibleExpansion
+        }
+    }
 }
+
 

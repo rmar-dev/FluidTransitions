@@ -18,11 +18,21 @@ private struct ContainerGeometryKey: EnvironmentKey {
     static let defaultValue: ContainerGeometry = .zero
 }
 
+private struct ContainerHasRenderedKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
 extension EnvironmentValues {
     /// The geometry of the expansion container view
     var containerGeometry: ContainerGeometry {
         get { self[ContainerGeometryKey.self] }
         set { self[ContainerGeometryKey.self] = newValue }
+    }
+    
+    /// Whether the container view has completed its first render
+    var containerHasRendered: Bool {
+        get { self[ContainerHasRenderedKey.self] }
+        set { self[ContainerHasRenderedKey.self] = newValue }
     }
 }
 
@@ -54,6 +64,11 @@ public extension View {
 /// This modifier ONLY captures geometry data - it does NOT manipulate layout
 struct ExpansionContainerViewModifier: ViewModifier {
     @State private var containerGeometry: ContainerGeometry = .zero
+    @State private var hasRendered = false
+    
+    /// Minimum change threshold to trigger geometry update (in points)
+    /// This prevents excessive re-renders during incremental size changes
+    private let updateThreshold: CGFloat = 1.0
     
     func body(content: Content) -> some View {
         let _ = FTLogger.debug("🔵 ExpansionContainerViewModifier: Rendering with captured geometry", context: [
@@ -80,20 +95,37 @@ struct ExpansionContainerViewModifier: ViewModifier {
                                 "size": "\(newGeometry.size.width)×\(newGeometry.size.height)"
                             ])
                             containerGeometry = newGeometry
+                            hasRendered = true
                         }
                         .onChange(of: geometry.size) { newValue in
+                            // Only update if change exceeds threshold (performance optimization)
+                            let widthDelta = abs(newValue.width - containerGeometry.size.width)
+                            let heightDelta = abs(newValue.height - containerGeometry.size.height)
+                            
+                            guard widthDelta > updateThreshold || heightDelta > updateThreshold else {
+                                FTLogger.verbose("📊 ExpansionContainerViewModifier: Skipping update (below threshold)", context: [
+                                    "widthDelta": widthDelta,
+                                    "heightDelta": heightDelta,
+                                    "threshold": updateThreshold
+                                ])
+                                return
+                            }
+                            
                             let newGeometry = ContainerGeometry(
                                 size: newValue,
                                 safeAreaInsets: geometry.safeAreaInsets
                             )
                             FTLogger.debug("🟠 ExpansionContainerViewModifier: Updating container geometry", context: [
-                                "newSize": "\(newValue.width)×\(newValue.height)"
+                                "newSize": "\(newValue.width)×\(newValue.height)",
+                                "widthDelta": widthDelta,
+                                "heightDelta": heightDelta
                             ])
                             containerGeometry = newGeometry
                         }
                 }
             )
             .environment(\.containerGeometry, containerGeometry)
+            .environment(\.containerHasRendered, hasRendered)
     }
 }
 

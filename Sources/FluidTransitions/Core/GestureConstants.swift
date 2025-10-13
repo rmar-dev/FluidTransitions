@@ -159,3 +159,4 @@ public enum GestureConstants {
     public static let indicatorOffsetMultiplier: CGFloat = 0.5
 }
 
+

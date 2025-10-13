@@ -288,6 +288,7 @@ public struct ScreenSizeProvider<Content: View>: View {
                 .environment(\.screenSize, trueScreenSize)
                 .onAppear {
                     screenSize = trueScreenSize
+                    
                     FTLogger.info("ScreenSizeProvider.onAppear", context: [
                         "trueScreen.width": trueScreenSize.width,
                         "trueScreen.height": trueScreenSize.height,
