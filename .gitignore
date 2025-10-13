@@ -1,34 +1,92 @@
 # Swift Package Manager
 .build/
 .swiftpm/
+Package.resolved
 
-# Xcode
+# Xcode - User settings
 xcuserdata/
+
+# Xcode - Build
+build/
+DerivedData/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+
+# Xcode - Workspace (keep contents)
 *.xcworkspace
 !*.xcworkspace/contents.xcworkspacedata
+!*.xcworkspace/xcshareddata/
+
+# Xcode - Project (keep shared data)
 *.xcodeproj
 !*.xcodeproj/project.pbxproj
 !*.xcodeproj/xcshareddata/
 
+# Xcode - Playgrounds
+timeline.xctimeline
+playground.xcworkspace
+
 # macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
 
-# SPM
-Package.resolved
-
-# Build
+# Build artifacts
 *.o
 *.a
 *.dylib
+*.swiftmodule
+*.swiftdoc
 
 # Coverage
 *.profdata
 *.profraw
 .build/debug/codecov/
+*.lcov
+coverage.lcov
 
-# Demo App (local development only, not part of SPM package)
-DemoApp/
+# Testing
+*.xcresult
 
-# Development scripts (local only)
-dev.sh
-setup.sh
+# IDEs
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+
+# Backup files
+*~
+*.swp
+*.bak
+*.tmp
+*.orig
+
+# Logs
+*.log
+
+# fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+
+# CocoaPods (if used)
+Pods/
+Podfile.lock
+
+# Carthage (if used)
+Carthage/Build/
+Carthage/Checkouts/
+
+# Environment
+.env
+.env.local
+
+# Ruby (for fastlane, CocoaPods)
+.bundle/
+vendor/bundle/
