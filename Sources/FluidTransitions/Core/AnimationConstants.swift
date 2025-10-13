@@ -56,10 +56,11 @@ public enum AnimationConstants {
     
     // MARK: - Expansion-Specific Animations
     
-    /// Animation for full screen expansion (smooth, confident)
+    /// Animation for full screen expansion (smooth, cinematic, fluid)
+    /// Uses longer response and lower damping for elegant full-screen transitions
     public static let fullScreenExpansion: Animation = .spring(
-        response: 0.5,
-        dampingFraction: 0.8
+        response: 0.6,
+        dampingFraction: 0.78
     )
     
     /// Animation for full view expansion (quick, responsive)

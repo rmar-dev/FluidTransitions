@@ -16,18 +16,20 @@ import SwiftUI
 ///     DetailView()
 /// }
 /// ```
-public enum ContentVisibility: Sendable {
+public enum ContentVisibility: String, CaseIterable, Identifiable, Sendable {
     /// Content is only visible in the source (compact) state.
-    case sourceOnly
+    case sourceOnly = "Source Only"
     
     /// Content is only visible in the destination (expanded) state.
-    case destinationOnly
+    case destinationOnly = "Destination Only"
     
     /// Content is always visible.
-    case always
+    case always = "Always"
     
     /// Content is never visible.
-    case never
+    case never = "Never"
+    
+    public var id: String { rawValue }
     
     /// Determines if content should be visible based on the current state.
     ///

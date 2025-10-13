@@ -80,11 +80,26 @@ struct ExpansionContainerModifier: ViewModifier {
             let accessibilityLabel = isExpanded ? "Expanded view" : "Collapsed view"
             let accessibilityHint = isExpanded ? "Double tap to collapse" : "Double tap to expand"
             
-            // Calculate offset to move to global screen origin (0,0)
+            // Calculate positions for center-based full screen expansion
             let globalFrame = geometry.frame(in: .global)
-            let offsetToScreenOrigin = CGSize(
-                width: -globalFrame.minX,
-                height: -globalFrame.minY
+            let screenSize = viewGeometry.fullScreenSize
+            
+            // Current center of the card in global coordinates
+            let currentCenter = CGPoint(
+                x: globalFrame.midX,
+                y: globalFrame.midY
+            )
+            
+            // Target center for full screen (screen center)
+            let screenCenter = CGPoint(
+                x: screenSize.width / 2,
+                y: screenSize.height / 2
+            )
+            
+            // Offset to move from current center to screen center
+            let offsetToScreenCenter = CGSize(
+                width: screenCenter.x - currentCenter.x,
+                height: screenCenter.y - currentCenter.y
             )
             
             let _ = FTLogger.debug("ExpansionContainer rendering", context: [
@@ -95,15 +110,15 @@ struct ExpansionContainerModifier: ViewModifier {
                 "geometry.size": "\(geometry.size.width)×\(geometry.size.height)",
                 "containerGeometry.size": "\(containerGeometry.size.width)×\(containerGeometry.size.height)",
                 "screenSize": "\(viewGeometry.fullScreenSize.width)×\(viewGeometry.fullScreenSize.height)",
-                "global.minX": globalFrame.minX,
-                "global.minY": globalFrame.minY,
-                "offsetToOrigin": "\(offsetToScreenOrigin.width), \(offsetToScreenOrigin.height)"
+                "currentCenter": "\(currentCenter.x), \(currentCenter.y)",
+                "screenCenter": "\(screenCenter.x), \(screenCenter.y)",
+                "offsetToCenter": "\(offsetToScreenCenter.width), \(offsetToScreenCenter.height)"
             ])
             
             switch effectiveMode {
             case .pushContent:
-                // Content is part of the layout
-                applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToOrigin: .zero)
+                // Content is part of the layout (no offset needed)
+                applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToCenter: .zero)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(accessibilityLabel)
                     .accessibilityHint(accessibilityHint)
@@ -134,7 +149,7 @@ struct ExpansionContainerModifier: ViewModifier {
                     Group {
                         if target == .fullScreen {
                             // Full screen with interactive dismiss gestures
-                            applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToOrigin: offsetToScreenOrigin)
+                            applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToCenter: offsetToScreenCenter)
                                 .interactiveDismiss(
                                     isPresented: $isExpanded,
                                     direction: .down,
@@ -151,7 +166,7 @@ struct ExpansionContainerModifier: ViewModifier {
                                 .accessibilityHint("Swipe down or back to dismiss")
                                 .accessibilityAddTraits([.isModal])
                         } else {
-                            applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToOrigin: offsetToScreenOrigin)
+                            applyTargetSize(to: content, viewGeometry: viewGeometry, offsetToCenter: offsetToScreenCenter)
                                 .accessibilityElement(children: .contain)
                                 .accessibilityLabel(accessibilityLabel)
                                 .accessibilityHint(accessibilityHint)
@@ -188,17 +203,16 @@ struct ExpansionContainerModifier: ViewModifier {
     }
     
     @ViewBuilder
-    private func applyTargetSize(to content: Content, viewGeometry: ViewGeometry, offsetToOrigin: CGSize) -> some View {
+    private func applyTargetSize(to content: Content, viewGeometry: ViewGeometry, offsetToCenter: CGSize) -> some View {
         if let target = target {
             let targetSize = getTargetSize(target: target, viewGeometry: viewGeometry)
             
             // Three distinct expansion behaviors:
             // 1. Push Content: Natural layout growth (no special positioning)
             // 2. Overlay (custom/fullView): Expand from CENTER symmetrically
-            // 3. Full Screen: Move to origin (0,0) and fill entire screen
+            // 3. Full Screen: Expand from current center to screen center
             
             let isFullScreenMode = (target == .fullScreen && isExpanded)
-            let shouldExpandFromCenter = (mode == .overlay && !isFullScreenMode && isExpanded)
             
             // For fullView/custom/flexible targets, constrain max size to target size to respect container bounds
             // For fullScreen, use infinity to fill entire screen
@@ -215,15 +229,16 @@ struct ExpansionContainerModifier: ViewModifier {
                 .frame(
                     width: isExpanded ? targetSize.width : nil,
                     height: isExpanded ? targetSize.height : nil,
-                    alignment: shouldExpandFromCenter ? .center : .topLeading  // Center for overlay, topLeading for others
+                    alignment: .center
                 )
                 .frame(
                     maxWidth: isExpanded ? (shouldConstrainToTarget ? targetSize.width : .infinity) : nil,
-                    maxHeight: isExpanded ? (shouldConstrainToTarget ? targetSize.height : .infinity) : nil
+                    maxHeight: isExpanded ? (shouldConstrainToTarget ? targetSize.height : .infinity) : nil,
+                    alignment: .center
                 )
                 .offset(
-                    x: isFullScreenMode ? offsetToOrigin.width : 0,
-                    y: isFullScreenMode ? offsetToOrigin.height : 0
+                    x: isFullScreenMode ? offsetToCenter.width : 0,
+                    y: isFullScreenMode ? offsetToCenter.height : 0
                 )
                 .ignoresSafeArea(edges: isFullScreenMode ? .all : [])
         } else {
