@@ -61,3 +61,78 @@ jobs:
       
     - name: Run SwiftLint
       run: swiftlint --strict
+
+  ci-success:
+    name: CI Success
+    runs-on: macos-14
+    needs: [test, lint]
+    if: always()
+    steps:
+      - name: Check all jobs
+        run: |
+          if [[ "${{ needs.test.result }}" != "success" ]] || \
+             [[ "${{ needs.lint.result }}" != "success" ]]; then
+            echo "One or more CI jobs failed"
+            exit 1
+          fi
+          echo "All CI checks passed!"
+
+  slack-notify:
+    name: Slack Notification
+    runs-on: macos-14
+    needs: [test, lint, ci-success]
+    if: always()
+    steps:
+      - name: Notify Slack - Build Started
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+            --data '{
+              "text": "🚧 Build Started - FluidTransitions",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*🚧 Build Started - FluidTransitions*\n*Repository:* `FluidTransitions`\n*Branch:* `${{ github.ref_name }}`\n*Commit:* `${{ github.sha }}`\n*Author:* ${{ github.actor }}\n*Event:* ${{ github.event_name }}\n*Build:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|#${{ github.run_number }}>"
+                  }
+                }
+              ]
+            }' \
+            ${{ secrets.SLACK_WEBHOOK_FLUID_TRANSITIONS }}
+
+      - name: Notify Slack - Build Success
+        if: needs.ci-success.result == 'success'
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+            --data '{
+              "text": "✅ Build Successful - FluidTransitions",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*✅ Build Successful - FluidTransitions*\n*Repository:* `FluidTransitions`\n*Branch:* `${{ github.ref_name }}`\n*Commit:* `${{ github.sha }}`\n*Author:* ${{ github.actor }}\n*Build:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|#${{ github.run_number }}>"
+                  }
+                }
+              ]
+            }' \
+            ${{ secrets.SLACK_WEBHOOK_FLUID_TRANSITIONS }}
+
+      - name: Notify Slack - Build Failed
+        if: needs.ci-success.result == 'failure'
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+            --data '{
+              "text": "❌ Build Failed - FluidTransitions",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*❌ Build Failed - FluidTransitions*\n*Repository:* `FluidTransitions`\n*Branch:* `${{ github.ref_name }}`\n*Commit:* `${{ github.sha }}`\n*Author:* ${{ github.actor }}\n*Failed Jobs:* ${{ needs.test.result == 'failure' && 'Test ' || '' }}${{ needs.lint.result == 'failure' && 'Lint ' || '' }}\n*Build:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|#${{ github.run_number }}>\n*Logs:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Logs>"
+                  }
+                }
+              ]
+            }' \
+            ${{ secrets.SLACK_WEBHOOK_FLUID_TRANSITIONS }}

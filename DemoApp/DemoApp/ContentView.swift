@@ -105,6 +105,18 @@ struct ContentView: View {
                             color: .pink
                         )
                     }
+                    
+                    NavigationLink {
+                        CarShowroomExample()
+                            .automaticBackNavigation()
+                    } label: {
+                        ExampleRow(
+                            icon: "car.side.fill",
+                            title: "Car Showroom",
+                            description: "Luxury car showroom with dark theme",
+                            color: .indigo
+                        )
+                    }
                 }
                 
                 Section("Advanced Gestures") {
